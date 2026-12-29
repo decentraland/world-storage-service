@@ -114,6 +114,32 @@ describe('when a client signs the current 6.x payload', () => {
     })
   })
 
+  describe('and the metadata carries the explorer comms-handshake intent', () => {
+    let metadata: Record<string, unknown>
+
+    beforeEach(() => {
+      // Auto-signed by the explorer on every realm connect; this service never reads `intent` and no
+      // deliberate caller here sends it, so the gate refuses it the same way it refuses the scene signer.
+      metadata = { ...EXPLORER_METADATA, signer: 'dcl:explorer', intent: 'dcl:explorer:comms-handshake' }
+    })
+
+    it('should be refused by the gate before any signature verification runs', async () => {
+      await expect(run(metadata)).rejects.toThrow('Invalid metadata content')
+    })
+  })
+
+  describe('and the metadata carries a different, deliberate intent', () => {
+    let metadata: Record<string, unknown>
+
+    beforeEach(() => {
+      metadata = { ...EXPLORER_METADATA, signer: 'dcl:explorer', intent: 'dcl:builder:change-permissions' }
+    })
+
+    it('should verify, so the gate refuses only the ambient handshake intent', async () => {
+      await expect(run(metadata)).resolves.toMatchObject({ auth: expect.any(String) })
+    })
+  })
+
   // The bypass, one spelling per case. Each of these is a validly signed request: the client chose
   // the key before signing, so the bytes it delivers are the bytes it signed and the strict check
   // has no objection to make. Only the gate can refuse them, and before 6.3.0 it did not -- it read
